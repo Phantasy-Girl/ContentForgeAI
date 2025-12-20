@@ -40,7 +40,7 @@ class VideoAutomationUI(AbstractComponentUI):
         self.video_html = ""
         self.videoVisible = False
         self.video_automation = None
-        self.chatbot = None
+        self.chatbot = gr.Chatbot(self.initialize_conversation, height=365)
         self.msg = None
         self.restart_button = None
         self.video_folder = None
@@ -171,13 +171,18 @@ class VideoAutomationUI(AbstractComponentUI):
         return respond
 
     def initialize_conversation(self):
-        self.state = Chatstate.ASK_ORIENTATION
-        self.isVertical = None
-        self.language = None
-        self.script = ""
-        self.video_html = ""
-        self.videoVisible = False
-        return [[None, "🤖 Welcome to ShortGPT! 🚀 I'm a python framework aiming to simplify and automate your video editing tasks.\nLet's get started! 🎥🎬\n\n Do you want your video to be in landscape or vertical format? (landscape OR vertical)"]]
+    	self.state = Chatstate.ASK_ORIENTATION
+    	self.isVertical = None
+    	self.language = None
+    	self.script = ""
+    	self.video_html = ""
+    	self.videoVisible = False
+    	return [
+        {
+            "role": "assistant",
+            "content": "🤖 Welcome to ShortGPT! 🚀 I'm a python framework aiming to simplify and automate your video editing tasks.\nLet's get started! 🎥🎬\n\nDo you want your video to be in landscape or vertical format? (landscape OR vertical)"
+        }
+    ]
 
     def reset_conversation(self):
         self.state = Chatstate.ASK_ORIENTATION
