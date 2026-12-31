@@ -1264,6 +1264,21 @@ def create_enhanced_video(script: str, voice_file: str, use_auto_visuals: bool =
         tail_pad = audio_clip.duration - final_video.duration + 0.05
         final_video = concatenate_videoclips([final_video, final_video.to_ImageClip(final_video.duration - 0.01).set_duration(tail_pad)], method="compose")
 # Gradio Interface
+def generate_script_ui(
+    topic: str,
+    facts_context: str = "",
+    auto_fetch: bool = True,
+) -> str:
+    """Resolve manual facts or RSS headlines before calling generate_script."""
+    facts_text = (facts_context or "").strip()
+    if not facts_text and auto_fetch and (topic or "").strip():
+        facts_text = fetch_recent_headlines(topic)
+    return generate_script(
+        topic=topic,
+        facts_context=facts_text or None,
+    )
+
+
 with gr.Blocks(title="ContentForge AI Pro") as demo:
     gr.Markdown("""
     # 🎬 ContentForge AI Pro
@@ -1280,6 +1295,15 @@ with gr.Blocks(title="ContentForge AI Pro") as demo:
                     value="5 amazing facts about the ocean",
                     lines=3,
                     info="Be specific! Better prompts = better videos"
+                )
+                facts_context_box = gr.Textbox(
+                    label="Verified Facts / Context (optional)",
+                    lines=3,
+                    placeholder="Paste 3-5 verified bullets or leave blank to auto-fetch.",
+                )
+                auto_fetch_checkbox = gr.Checkbox(
+                    label="Auto-fetch recent headlines",
+                    value=True,
                 )
                 
                 with gr.Row():
@@ -1650,8 +1674,8 @@ with gr.Blocks(title="ContentForge AI Pro") as demo:
     
     # Connect components
     script_btn.click(
-        generate_script,
-        inputs=prompt,
+        generate_script_ui,
+        inputs=[prompt, facts_context_box, auto_fetch_checkbox],
         outputs=script_out,
     ).then(
         lambda: gr.Info("✅ Script generated! Now click 'Generate Voice'"),
