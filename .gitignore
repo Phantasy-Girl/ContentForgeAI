@@ -27,3 +27,4 @@ fixer_scripts/
 re_scripts/
 tester_scripts/
 updater_scripts/
+.env
