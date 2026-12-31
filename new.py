@@ -344,14 +344,40 @@ class VisualSearch:
 # Initialize visual search
 visual_search = VisualSearch()
 
+def fetch_recent_headlines(topic: str, max_items: int = 6) -> str:
+    """Best-effort RSS headline fetch for grounding news/recap scripts; returns '' on failure."""
+    import urllib.parse
+    import urllib.request
+    import xml.etree.ElementTree as ET
+
+    q = urllib.parse.quote_plus(topic.strip())
+    url = f"https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            xml_bytes = resp.read()
+        root = ET.fromstring(xml_bytes)
+        lines = []
+        for item in root.findall(".//item")[:max_items]:
+            title = (item.findtext("title") or "").strip()
+            pub_date = (item.findtext("pubDate") or "").strip()
+            if title:
+                lines.append(f"- {title}" + (f" ({pub_date})" if pub_date else ""))
+        return "\n".join(lines)
+    except Exception as e:
+        print(f"  ⚠ Headline lookup skipped ({e})")
+        return ""
+
+
 def generate_script(
     topic: str,
     style: str = "educational",
     duration_seconds: int = 45,
     countdown: bool = False,
     model: Optional[str] = None,
+    facts_context: Optional[str] = None,
 ) -> str:
-    """Generate narration + a structured JSON beat plan budgeted to duration_seconds."""
+    """Generate narration + a structured JSON beat plan grounded in facts_context when provided."""
     target_sec = max(12, min(int(duration_seconds or 45), 180))
     target_words = max(25, int(round(target_sec * 2.4)))
     max_scenes = max(3, min(10, target_sec // 5))
@@ -363,7 +389,14 @@ def generate_script(
         else "Use a clear hook -> value beats -> payoff -> CTA progression."
     )
 
+    grounding_rule = (
+        "GROUNDING RULES: Only assert specific events, dates, launches, treaties, summits, or 'first-ever' claims "
+        "that appear in VERIFIED_FACTS. If VERIFIED_FACTS is empty or missing a claim, do NOT invent it—frame "
+        "around verified context, trends, or open questions instead. "
+    )
+    facts_block = (facts_context or "").strip()
     system_prompt = (
+        grounding_rule + 
         "You are a short-form video script director. Return ONLY valid JSON matching the schema: "
         '{"title": str, "hook": str, "cta": str, "narration": str, '
         '"beats": [{"index": int, "label": str, "est_seconds": float, "narration": str, "visual_prompt": str}]}. '
@@ -371,7 +404,12 @@ def generate_script(
         f"Use between 3 and {max_scenes} beats. {countdown_rule} "
         "Each visual_prompt must describe a concrete, photorealistic vertical scene without on-screen text."
     )
-    user_prompt = f"Topic: {topic}\nStyle: {style}\nTarget duration: {target_sec}s"
+    user_prompt = (
+        f"Topic: {topic}\n"
+        f"Style: {style}\n"
+        f"Target duration: {target_sec}s\n"
+        f"VERIFIED_FACTS:\n{facts_block if facts_block else '(none provided)'}"
+    )
 
     raw_text = ""
     try:
