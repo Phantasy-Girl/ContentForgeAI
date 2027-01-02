@@ -550,7 +550,19 @@ def _parse_list_items(section: str) -> List[str]:
     return items
 
 def extract_visual_keywords(script: str) -> List[str]:
-    """Extract one visual search phrase per scene"""
+    """Extract one visual prompt/phrase per scene, preferring PLAN_JSON beats."""
+    plan = extract_plan_json(script) if "extract_plan_json" in globals() else None
+    if isinstance(plan, dict):
+        beats = plan.get("beats") or []
+        prompts = [
+            str(b.get("visual_prompt") or "").strip()
+            for b in beats
+            if isinstance(b, dict) and str(b.get("visual_prompt") or "").strip()
+        ]
+        if prompts:
+            print(f"  ✓ Using {len(prompts)} beat visual_prompts from PLAN_JSON")
+            return prompts
+
     clean = script.replace('**', '')
 
     # Look for KEYWORDS section (up to the next section header)
@@ -558,7 +570,6 @@ def extract_visual_keywords(script: str) -> List[str]:
                       clean, re.DOTALL | re.IGNORECASE)
     keywords = []
     if match:
-        # If GPT gave comma-separated alternatives, use the first one
         keywords = [k.split(',')[0].strip() for k in _parse_list_items(match.group(1))]
 
     # Fallback: build keywords from the VISUAL SCENES descriptions
@@ -574,7 +585,6 @@ def extract_visual_keywords(script: str) -> List[str]:
 
     print("  ⚠ Couldn't find scene keywords in script - using generic ones")
     return ["nature", "landscape", "scene", "view"]
-
 def extract_captions(script: str) -> List[str]:
     """Extract captions from script"""
     captions = []
